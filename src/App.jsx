@@ -9,17 +9,16 @@ import {
   Play,
   RotateCcw,
   CheckCircle2,
-  XCircle,
   Flame,
-  Award,
   Sparkles,
   ChevronRight,
   Lock,
   FolderOpen,
-  Navigation
+  BookOpen,
+  MessageSquareQuote
 } from 'lucide-react';
-import { CASES, UPGRADES } from './cases';
-import { SceneBackdrop, ClientPortrait } from './components/SceneBackdrop';
+import { CASES, UPGRADES, PROLOGUE_STORY } from './cases';
+import { ClientPortrait, Interactive3DStage } from './components/Scene3D';
 import ClueFolder from './components/ClueFolder';
 
 const playTone = (freq = 440, type = 'sine', duration = 0.08, vol = 0.04) => {
@@ -44,10 +43,14 @@ export default function App() {
   const [completedCases, setCompletedCases] = useState([]);
   const [ownedUpgrades, setOwnedUpgrades] = useState([]);
 
+  // Story modal state (opens on start so the player gets the full narrative hook, skippable anytime)
+  const [showStoryModal, setShowStoryModal] = useState(true);
+  const [storyTab, setStoryTab] = useState('CASE'); // 'PROLOGUE' | 'CASE'
+
   const [activeCaseIndex, setActiveCaseIndex] = useState(0);
-  const [flippedClues, setFlippedClues] = useState(['c1_toll']); // Start with 1 folder flipped as a visual cue!
+  const [flippedClues, setFlippedClues] = useState(['c1_toll']);
   const [selectedActions, setSelectedActions] = useState([]);
-  const [phase, setPhase] = useState('PLANNING'); // PLANNING | INTERROGATION | RESULT
+  const [phase, setPhase] = useState('PLANNING');
   const [simLogs, setSimLogs] = useState([]);
   const [simStep, setSimStep] = useState(0);
   const [currentSuspicion, setCurrentSuspicion] = useState(0);
@@ -206,6 +209,7 @@ export default function App() {
           finalSuspicion: currentSuspicion,
           profit: projectedProfit,
           heatDelta,
+          epilogue: passed ? currentCase.aftermathSuccess : currentCase.aftermathFail,
           reason:
             currentSuspicion >= maxAllowedSuspicion
               ? `Kịch bản bị bóc mẽ (${currentSuspicion}% / ${maxAllowedSuspicion}% nghi ngờ).`
@@ -219,7 +223,7 @@ export default function App() {
     }
   }, [phase, simStep, simLogs, currentSuspicion, maxAllowedSuspicion, projectedProfit]);
 
-  const resetCase = (index = activeCaseIndex) => {
+  const resetCase = (index = activeCaseIndex, openCaseStory = false) => {
     setActiveCaseIndex(index);
     setFlippedClues([CASES[index].clues[0].id]);
     setSelectedActions([]);
@@ -228,6 +232,10 @@ export default function App() {
     setSimStep(0);
     setCurrentSuspicion(0);
     setCaseOutcome(null);
+    if (openCaseStory) {
+      setStoryTab('CASE');
+      setShowStoryModal(true);
+    }
   };
 
   const reduceHeat = () => {
@@ -244,14 +252,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative noir-vignette">
-      {/* DYNAMIC ATMOSPHERIC NIGHT / ROOM BACKDROP */}
-      <SceneBackdrop sceneType={currentCase.sceneType} />
-
-      {/* COMPACT TOP HUD */}
-      <header className="relative z-20 border-b border-white/10 bg-slate-950/75 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col relative noir-vignette bg-slate-950">
+      {/* TOP HUD */}
+      <header className="relative z-20 border-b border-white/10 bg-slate-950/85 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          {/* Brand + Scene Pill */}
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
               <ShieldAlert className="w-5 h-5" />
@@ -262,14 +266,14 @@ export default function App() {
                   ALIBI INC.
                 </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  V1.1
+                  V1.2 • 3D
                 </span>
               </div>
               <div className="text-[11px] font-mono text-slate-400">{currentCase.sceneLabel}</div>
             </div>
           </div>
 
-          {/* Case Tabs */}
+          {/* Case Switcher + Story Button */}
           <div className="flex items-center gap-1.5 overflow-x-auto">
             {CASES.map((c, idx) => {
               const isDone = completedCases.includes(c.id);
@@ -277,10 +281,10 @@ export default function App() {
               return (
                 <button
                   key={c.id}
-                  onClick={() => resetCase(idx)}
+                  onClick={() => resetCase(idx, true)}
                   className={`px-3 py-1.5 rounded-lg font-mono text-xs flex items-center gap-1.5 transition border ${
                     isActive
-                      ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm'
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                       : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -289,6 +293,16 @@ export default function App() {
                 </button>
               );
             })}
+            <button
+              onClick={() => {
+                setStoryTab('CASE');
+                setShowStoryModal(true);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/35 text-amber-300 font-mono text-xs flex items-center gap-1.5"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Cốt Truyện</span>
+            </button>
           </div>
 
           {/* Bank, Heat, Upgrades */}
@@ -323,46 +337,39 @@ export default function App() {
         </div>
       </header>
 
-      {/* MAIN DESK STAGE */}
+      {/* MAIN STAGE */}
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* LEFT: CLIENT IN THE ROOM + FLIPPABLE SECRET FOLDERS (5 cols) */}
-        <section className="lg:col-span-5 space-y-4">
-          {/* Client Character Card in Dark Room */}
-          <div className="bg-slate-950/80 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-2xl">
-            <div className="flex items-start gap-3.5">
-              <ClientPortrait seed={currentCase.client.avatarSeed} mood={currentCase.client.mood} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300 border border-white/10">
-                    {currentCase.difficulty}
-                  </span>
-                  <span className="font-mono text-sm font-bold text-emerald-400">
-                    +${currentCase.payout.toLocaleString()}
-                  </span>
+        {/* LEFT COLUMN: 3D STAGE + CLIENT + FLIPPABLE FOLDERS (6 cols) */}
+        <section className="lg:col-span-6 space-y-4">
+          <Interactive3DStage
+            currentCase={currentCase}
+            clues={currentCase.clues}
+            selectedActions={selectedActions}
+            actions={currentCase.actions}
+            onSelectClue={(clueId) => {
+              if (!flippedClues.includes(clueId)) toggleFlipClue(clueId);
+            }}
+          />
+
+          {/* Compact Client & Story Hook Strip */}
+          <div className="bg-slate-900/85 border border-white/10 rounded-2xl p-3.5 flex items-center gap-3.5">
+            <ClientPortrait seed={currentCase.client.avatarSeed} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-bold text-sm text-white truncate">
+                  {currentCase.client.name} •{' '}
+                  <span className="text-xs font-normal text-amber-300">{currentCase.client.role}</span>
                 </div>
-                <h2 className="text-base sm:text-lg font-bold text-white mt-1 truncate">
-                  {currentCase.codename}
-                </h2>
-                <div className="text-xs font-mono text-amber-300/90">
-                  {currentCase.client.name} • <span className="text-slate-400">{currentCase.client.role}</span>
-                </div>
+                <span className="font-mono text-xs font-bold text-emerald-400 shrink-0">
+                  +${currentCase.payout.toLocaleString()}
+                </span>
               </div>
-            </div>
-
-            {/* Speech Bubble Quote (Concise, atmospheric!) */}
-            <div className="mt-3 bg-slate-900/90 border-l-2 border-amber-400 px-3 py-2 rounded-r-lg text-xs italic text-slate-200">
-              {currentCase.client.quote}
-            </div>
-
-            {/* Visual Distance Bar */}
-            <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center gap-2 text-[11px] font-mono text-slate-300">
-              <Navigation className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="truncate">{currentCase.routeSummary}</span>
+              <p className="text-xs italic text-slate-300 mt-1 line-clamp-2">{currentCase.client.quote}</p>
             </div>
           </div>
 
-          {/* INTERACTIVE FLIPPABLE EVIDENCE FOLDERS */}
-          <div className="bg-slate-950/75 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-2xl">
+          {/* 3D Flippable Evidence Folders */}
+          <div className="bg-slate-900/75 border border-white/10 rounded-2xl p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                 <FolderOpen className="w-4 h-4" />
@@ -375,9 +382,8 @@ export default function App() {
                 {flippedClues.length === currentCase.clues.length ? 'Úp tất cả' : 'Lật tất cả'}
               </button>
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {currentCase.clues.map((clue, idx) => {
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {currentCase.clues.map((clue) => {
                 const covering = currentCase.actions.filter(
                   (a) => a.targetsClue === clue.id && selectedActions.includes(a.id)
                 );
@@ -385,7 +391,6 @@ export default function App() {
                   <ClueFolder
                     key={clue.id}
                     clue={clue}
-                    index={idx}
                     isFlipped={flippedClues.includes(clue.id)}
                     onFlip={toggleFlipClue}
                     isCovered={covering.length > 0}
@@ -397,21 +402,18 @@ export default function App() {
           </div>
         </section>
 
-        {/* RIGHT: VISUAL TIMELINE STRIP & TACTICAL CARDS (7 cols) */}
-        <section className="lg:col-span-7 space-y-4">
-          {/* Sleek Visual Timeline Nodes */}
-          <div className="bg-slate-950/80 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
+        {/* RIGHT COLUMN: TIMELINE + ACTION CARDS + INTERROGATION (6 cols) */}
+        <section className="lg:col-span-6 space-y-4">
+          <div className="bg-slate-900/80 border border-white/10 rounded-2xl p-3.5">
+            <div className="flex items-center justify-between mb-2.5">
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-amber-400" />
-                Trục Thời Gian Đêm Gây Án
+                Trục Thời Gian
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
-                Đỏ: Lộ dấu vết • Xanh: Đã khớp ngoại phạm
-              </span>
+              <span className="text-[10px] font-mono text-slate-400">{currentCase.routeSummary}</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {currentCase.clues.map((c) => {
                 const covering = currentCase.actions.filter(
                   (a) => a.targetsClue === c.id && selectedActions.includes(a.id)
@@ -421,27 +423,27 @@ export default function App() {
                   <div
                     key={c.id}
                     onClick={() => toggleFlipClue(c.id)}
-                    className={`cursor-pointer p-2.5 rounded-xl border transition flex items-center gap-3 ${
+                    className={`cursor-pointer p-2 rounded-xl border transition flex items-center gap-2.5 ${
                       covered
                         ? 'bg-emerald-950/35 border-emerald-500/40'
                         : 'bg-rose-950/25 border-rose-500/35 hover:border-rose-400'
                     }`}
                   >
-                    <div
-                      className={`px-2 py-1 rounded font-mono text-xs font-bold shrink-0 ${
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono text-[11px] font-bold shrink-0 ${
                         covered ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
                       }`}
                     >
                       {c.time}
-                    </div>
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold text-slate-100 truncate">{c.title}</div>
                       <div
-                        className={`text-[11px] font-mono truncate ${
+                        className={`text-[10px] font-mono truncate ${
                           covered ? 'text-emerald-400' : 'text-rose-400/90'
                         }`}
                       >
-                        {covered ? covering.map((a) => a.forgedTag).join(' | ') : `Lộ tại: ${c.place}`}
+                        {covered ? covering.map((a) => a.forgedTag).join(' | ') : c.place}
                       </div>
                     </div>
                   </div>
@@ -450,16 +452,13 @@ export default function App() {
             </div>
           </div>
 
-          {/* PLANNING PHASE: COMPACT ACTION CARDS */}
           {phase === 'PLANNING' && (
-            <div className="bg-slate-950/80 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-2xl">
+            <div className="bg-slate-900/80 border border-white/10 rounded-2xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-                  Chọn Phương Án Ngụy Tạo
+                  Phương Án Ngụy Tạo
                 </span>
-                <span className="text-[11px] font-mono text-slate-400">
-                  Mẹo: Khớp giờ & địa điểm để tránh mâu thuẫn
-                </span>
+                <span className="text-[11px] font-mono text-slate-400">Chọn các bước khớp logic</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
@@ -475,11 +474,11 @@ export default function App() {
                       className={`text-left p-3 rounded-xl border transition flex flex-col justify-between ${
                         isSelected
                           ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10'
-                          : 'bg-slate-900/75 border-slate-800 hover:border-slate-600'
+                          : 'bg-slate-950/75 border-slate-800 hover:border-slate-600'
                       }`}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center justify-between gap-2 mb-1">
                           <div className="flex items-center gap-1.5">
                             {getCategoryIcon(action.category)}
                             <span className="text-[10px] font-mono text-slate-400">{targetClue?.code}</span>
@@ -491,7 +490,6 @@ export default function App() {
                         <div className="font-bold text-xs sm:text-sm text-slate-100">{action.name}</div>
                         <div className="text-[11px] text-slate-400 mt-0.5">{action.shortDesc}</div>
                       </div>
-
                       <div className="mt-2 pt-1.5 border-t border-white/5 flex items-center justify-between text-[10px] font-mono">
                         <span className="text-slate-400 truncate max-w-[70%]">{targetClue?.title}</span>
                         <span className="text-orange-400">+{action.risk}% rủi ro</span>
@@ -501,8 +499,7 @@ export default function App() {
                 })}
               </div>
 
-              {/* Bottom Action Bar */}
-              <div className="bg-slate-900/95 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-5 font-mono">
                   <div>
                     <div className="text-[10px] text-slate-400">CHI PHÍ</div>
@@ -523,7 +520,7 @@ export default function App() {
                 <button
                   onClick={executeAlibiPlan}
                   disabled={selectedActions.length === 0}
-                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-mono font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition shadow-lg shadow-amber-500/20"
+                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-mono font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   Đưa Ra Đối Chất
@@ -532,9 +529,8 @@ export default function App() {
             </div>
           )}
 
-          {/* INTERROGATION & STAMPED RESULT PHASE */}
           {(phase === 'INTERROGATION' || phase === 'RESULT') && (
-            <div className="bg-slate-950/90 backdrop-blur-md border border-white/10 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div className="bg-slate-900/90 border border-white/10 rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between font-mono text-xs">
                 <span className="font-bold text-amber-400">PHÒNG THẨM VẤN TRỰC TIẾP</span>
                 <span
@@ -546,7 +542,7 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+              <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
                 <div
                   className={`h-full transition-all duration-500 ${
                     currentSuspicion >= maxAllowedSuspicion
@@ -559,7 +555,7 @@ export default function App() {
                 />
               </div>
 
-              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                 {simLogs.slice(0, simStep).map((log, i) => (
                   <div
                     key={i}
@@ -568,7 +564,7 @@ export default function App() {
                         ? 'bg-rose-950/40 border-rose-500/40 text-rose-200'
                         : log.type === 'SUCCESS'
                         ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-200'
-                        : 'bg-slate-900 border-slate-800 text-slate-300'
+                        : 'bg-slate-950 border-slate-800 text-slate-300'
                     }`}
                   >
                     <div className="font-mono font-bold">{log.title}</div>
@@ -579,13 +575,12 @@ export default function App() {
 
               {phase === 'RESULT' && caseOutcome && (
                 <div
-                  className={`relative p-4 rounded-xl border-2 ${
+                  className={`p-4 rounded-xl border-2 ${
                     caseOutcome.passed
                       ? 'bg-emerald-950/50 border-emerald-400/60'
                       : 'bg-rose-950/50 border-rose-500/60'
                   }`}
                 >
-                  {/* Animated Case Stamp */}
                   <div
                     className={`inline-block px-3 py-1 rounded border-2 font-mono font-extrabold text-sm tracking-widest mb-2 animate-stamp ${
                       caseOutcome.passed
@@ -597,8 +592,11 @@ export default function App() {
                   </div>
 
                   <p className="text-xs text-slate-200">{caseOutcome.reason}</p>
+                  <p className="text-xs italic text-amber-200/90 mt-1.5 bg-black/30 p-2.5 rounded-lg">
+                    “{caseOutcome.epilogue}”
+                  </p>
 
-                  <div className="mt-2.5 flex items-center gap-4 text-xs font-mono">
+                  <div className="mt-3 flex items-center gap-4 text-xs font-mono">
                     <span className="text-emerald-400 font-bold">
                       Thu về: {caseOutcome.passed ? `+$${caseOutcome.profit.toLocaleString()}` : '$0'}
                     </span>
@@ -607,14 +605,14 @@ export default function App() {
 
                   <div className="mt-4 flex flex-wrap gap-2.5">
                     <button
-                      onClick={() => resetCase(activeCaseIndex)}
+                      onClick={() => resetCase(activeCaseIndex, false)}
                       className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold flex items-center gap-1.5"
                     >
                       <RotateCcw className="w-3.5 h-3.5" /> Thử Lại
                     </button>
                     {caseOutcome.passed && activeCaseIndex < CASES.length - 1 && (
                       <button
-                        onClick={() => resetCase(activeCaseIndex + 1)}
+                        onClick={() => resetCase(activeCaseIndex + 1, true)}
                         className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono text-xs font-bold flex items-center gap-1.5"
                       >
                         Vụ Tiếp Theo <ChevronRight className="w-4 h-4" />
@@ -627,6 +625,87 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {/* STORY / BRIEFING MODAL */}
+      {showStoryModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-amber-500/35 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setStoryTab('CASE')}
+                  className={`px-3 py-1 rounded-lg font-mono text-xs font-bold ${
+                    storyTab === 'CASE'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  Cốt Truyện {currentCase.id}
+                </button>
+                <button
+                  onClick={() => setStoryTab('PROLOGUE')}
+                  className={`px-3 py-1 rounded-lg font-mono text-xs font-bold ${
+                    storyTab === 'PROLOGUE'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  Mở Đầu Alibi Inc.
+                </button>
+              </div>
+              <button
+                onClick={() => setShowStoryModal(false)}
+                className="text-xs font-mono text-slate-400 hover:text-white"
+              >
+                BỎ QUA ✕
+              </button>
+            </div>
+
+            {storyTab === 'PROLOGUE' ? (
+              <div className="space-y-3">
+                <div>
+                  <h3 className="font-mono font-bold text-base text-amber-300">{PROLOGUE_STORY.title}</h3>
+                  <p className="text-xs text-slate-400 italic">{PROLOGUE_STORY.subtitle}</p>
+                </div>
+                {PROLOGUE_STORY.chapters.map((ch, idx) => (
+                  <div key={idx} className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                    <div className="font-mono text-[10px] font-bold text-amber-400 mb-1">{ch.tag}</div>
+                    <p className="text-xs text-slate-200 leading-relaxed">{ch.text}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <ClientPortrait seed={currentCase.client.avatarSeed} />
+                  <div>
+                    <div className="text-[10px] font-mono text-amber-400">{currentCase.codename}</div>
+                    <h3 className="font-bold text-base text-white">{currentCase.client.name}</h3>
+                    <div className="text-xs text-slate-400">{currentCase.client.role}</div>
+                  </div>
+                </div>
+                <div className="space-y-2.5">
+                  {currentCase.storyBeats.map((beat, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="font-mono text-[10px] font-bold text-cyan-400 flex items-center gap-1 mb-1">
+                        <MessageSquareQuote className="w-3 h-3" /> {beat.speaker}
+                      </div>
+                      <p className="text-xs text-slate-200 leading-relaxed">{beat.line}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={() => setShowStoryModal(false)}
+              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono font-bold text-xs uppercase tracking-wider"
+            >
+              Vào Không Gian 3D & Lập Kế Hoạch →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* UPGRADE MODAL */}
       {showUpgradeModal && (

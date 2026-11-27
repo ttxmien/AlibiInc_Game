@@ -20,3 +20,12 @@ Game chiến thuật kinh doanh thế giới ngầm kết hợp giải đố suy
 Tính toán doanh thu, chi phí, lợi nhuận ròng theo thời gian thực.
 Bộ kiểm tra ràng buộc logic chéo (tự động bắt lỗi nếu mốc thời gian hoặc tọa độ địa lý giữa các bằng chứng mâu thuẫn nhau).
 Cửa hàng nâng cấp công ty (Bộ Deepfake AI, Nội gián Sở Cảnh sát, Đội Dọn dẹp) và cơ chế quản lý Độ Nhiệt (Heat).
+
+# ALIBI INC. (V1.1)
+- **Không gian & bối cảnh động theo từng vụ án:** Đêm mưa bến cảng (CASE-01), Căn hộ ánh nến bảo tàng (CASE-02), Toa tàu đêm xuyên Việt (CASE-03).
+- **Chân dung khách hàng & lời thoại ngắn gọn:** Giảm tối đa chữ dài dòng, tăng tính trực quan và không khí trinh thám.
+- **Hồ sơ manh mối lật mở tương tác (3D Flip Dossiers):** Lật từng bìa hồ sơ mật để soi tang vật, ảnh chụp, vé trạm thu phí và dấu vết pháp y.
+
+# ALIBI INC. (V1.2)
+- **Cốt truyện mở đầu & từng vụ án + hậu truyện (Epilogue):** Tích hợp thẳng vào game với nút `Cốt Truyện` trên thanh điều hướng.
+- **Không gian 3D & nhân vật di chuyển (`Scene3D.jsx`):** Kéo chuột xoay góc nhìn 3D, dùng `WASD` / phím mũi tên / bấm trực tiếp lên sàn lưới 3D hoặc bảng điều hướng để nhân vật bước đi và xoay hướng quanh các điểm manh mối 3D.

@@ -1,3 +1,22 @@
+export const PROLOGUE_STORY = {
+  title: 'HỒ SƠ SÁNG LẬP: ALIBI INC.',
+  subtitle: 'Khi sự thật đắt giá hơn một bản án — và bạn bán thời gian.',
+  chapters: [
+    {
+      tag: 'CHƯƠNG 01 • NGÕ TỐI',
+      text: 'Cảnh sát truy tìm bằng chứng vật lý. Tòa án tin vào dòng thời gian. Alibi Inc. can thiệp đúng vào khe hở giữa hai thứ đó.'
+    },
+    {
+      tag: 'CHƯƠNG 02 • LUẬT CHƠI',
+      text: 'Mỗi khách hàng đều giấu một phần sự thật. Dựng một kịch bản hoàn hảo không chỉ là xóa dấu vết — mà là khiến mọi mốc giờ không thể bẻ gãy.'
+    },
+    {
+      tag: 'CHƯƠNG 03 • CÁI GIÁ',
+      text: 'Càng nhiều phi vụ thành công, Độ Nhiệt (Heat) của văn phòng càng tăng. Hãy giữ cái đầu lạnh, kiểm soát ngân sách và bước vào không gian 3D.'
+    }
+  ]
+};
+
 export const UPGRADES = [
   {
     id: 'deepfake_suite',
@@ -27,9 +46,7 @@ export const CASES = [
     id: 'CASE-01',
     codename: 'ĐÊM MƯA CẢNG SỐ 4',
     sceneType: 'RAINY_PORT',
-    sceneLabel: '00:15 AM • PHÒNG KÍN BẾN CẢNG ĐÔNG',
-    ambientColor: 'from-slate-950 via-cyan-950/40 to-slate-950',
-    accentColor: 'cyan',
+    sceneLabel: '00:15 AM • PHÒNG 3D BẾN CẢNG ĐÔNG',
     client: {
       name: 'Marcus Vance',
       role: 'Giám đốc Tài chính Kestrel',
@@ -37,6 +54,22 @@ export const CASES = [
       quote: '“Tôi đánh rơi thẻ từ lúc cạy két lấy ổ cứng... Camera cổng cảng quay trúng bóng lưng tôi rồi!”',
       avatarSeed: 'marcus'
     },
+    storyBeats: [
+      {
+        speaker: 'CỐT TRUYỆN',
+        line: '21:40 — Mưa xối xả trên mặt vịnh. Ổ cứng chứa sổ sách kế toán ngầm của Kestrel biến mất khỏi két sắt Cảng Số 4.'
+      },
+      {
+        speaker: 'MARCUS VANCE',
+        line: '“Nếu công tố viên ghép được vé E-Pass, sóng điện thoại và thẻ từ của tôi vào cùng khung giờ 22:15, tôi sẽ ngồi tù 15 năm.”'
+      },
+      {
+        speaker: 'BẠN (KIẾN TRÚC SƯ NGOẠI PHẠM)',
+        line: '“Muốn dựng cảnh Marcus ngồi ở Skybar Khu Tây lúc 22:15, ta phải xử lý cả dấu vết cầu đường lẫn tín hiệu điện thoại.”'
+      }
+    ],
+    aftermathSuccess: 'Marcus nhấp ly cà phê nguội, mỉm cười nhạt khi bản tin sáng đọc nhầm biển số xe. Tiền chuyển đủ vào tài khoản Alibi Inc.',
+    aftermathFail: 'Còi xe tuần tra rít lên ngoài cửa sổ. Nhật ký chưa khớp khiến thanh tra khóa chặt khung giờ 22:15 của Marcus.',
     difficulty: 'CƠ BẢN',
     payout: 28000,
     heatGain: 12,
@@ -50,7 +83,8 @@ export const CASES = [
         title: 'Vé Điện Tử E-Pass',
         shortHint: 'Xe 43A-998.12 chạy hướng ra Cảng.',
         evidenceType: 'TICKET',
-        severity: 40
+        severity: 40,
+        pos3D: { x: -120, y: 20, z: 30 }
       },
       {
         id: 'c1_cam',
@@ -60,7 +94,8 @@ export const CASES = [
         title: 'Băng Hình Camera Cổng',
         shortHint: 'Bóng người 1m82 áo đen rời kho.',
         evidenceType: 'CCTV',
-        severity: 45
+        severity: 45,
+        pos3D: { x: 120, y: 15, z: 45 }
       },
       {
         id: 'c1_gps',
@@ -70,7 +105,8 @@ export const CASES = [
         title: 'Định Vị Sóng Điện Thoại',
         shortHint: 'SIM Marcus bắt sóng cách cảng 300m.',
         evidenceType: 'SIGNAL',
-        severity: 35
+        severity: 35,
+        pos3D: { x: -95, y: 45, z: -20 }
       },
       {
         id: 'c1_card',
@@ -80,7 +116,8 @@ export const CASES = [
         title: 'Thẻ Từ #KV-09 Bị Rơi',
         shortHint: 'Bảo vệ nhặt được thẻ in tên Marcus.',
         evidenceType: 'ITEM',
-        severity: 55
+        severity: 55,
+        pos3D: { x: 95, y: 40, z: -25 }
       }
     ],
     actions: [
@@ -165,9 +202,7 @@ export const CASES = [
     id: 'CASE-02',
     codename: 'BÓNG MA BẢO TÀNG',
     sceneType: 'NOIR_GALLERY',
-    sceneLabel: '02:30 AM • CĂN HỘ ÁNH NẾN QUẬN 3',
-    ambientColor: 'from-slate-950 via-amber-950/35 to-slate-950',
-    accentColor: 'amber',
+    sceneLabel: '02:30 AM • KHÔNG GIAN 3D BẢO TÀNG ĐÊM',
     client: {
       name: 'Elena Rostova',
       role: 'Nhà Sưu Tầm Nghệ Thuật',
@@ -175,6 +210,22 @@ export const CASES = [
       quote: '“Tôi đã tráo bức tranh thật rồi, nhưng lại lỡ hắt hơi lên tủ kính... Bức tranh vẫn đang giấu trong cốp xe.”',
       avatarSeed: 'elena'
     },
+    storyBeats: [
+      {
+        speaker: 'CỐT TRUYỆN',
+        line: 'Sau giờ đóng cửa bảo tàng, kiệt tác “Bình Minh Đỏ” biến mất không dấu vết báo động. Chỉ còn lại một vết mờ trên lớp kính cường lực.'
+      },
+      {
+        speaker: 'ELENA ROSTOVA',
+        line: '“Bệnh án truyền nước tại khách sạn là lá chắn của tôi — miễn là không ai chứng minh tôi đã tỉnh táo bắt taxi rời hiện trường.”'
+      },
+      {
+        speaker: 'BẠN (KIẾN TRÚC SƯ NGOẠI PHẠM)',
+        line: '“Nếu dùng y tá làm chứng nằm viện, mọi dấu vết rời khách sạn hoặc quẹt thẻ đi xa đều phải được hóa giải.”'
+      }
+    ],
+    aftermathSuccess: 'Bức tranh thật nằm an toàn trong hầm lưu trữ Thụy Sĩ. Elena khẽ nâng ly rượu vang dưới ánh nến.',
+    aftermathFail: 'Đội điều tra tài chính và pháp y đối chiếu thời gian truyền dịch với sao kê thẻ, khiến lớp vỏ bọc rạn nứt.',
     difficulty: 'TRUNG BÌNH',
     payout: 45000,
     heatGain: 18,
@@ -188,7 +239,8 @@ export const CASES = [
         title: 'Camera Sảnh Grand Imperial',
         shortHint: 'Ghi hình Elena lén rời khách sạn.',
         evidenceType: 'CCTV',
-        severity: 40
+        severity: 40,
+        pos3D: { x: -120, y: 20, z: 30 }
       },
       {
         id: 'c2_dna',
@@ -198,7 +250,8 @@ export const CASES = [
         title: 'Mẫu Dịch Sinh Học DNA',
         shortHint: 'Vết hắt hơi trên tủ kính bức tranh.',
         evidenceType: 'DNA',
-        severity: 60
+        severity: 60,
+        pos3D: { x: 120, y: 15, z: 45 }
       },
       {
         id: 'c2_taxi',
@@ -208,7 +261,8 @@ export const CASES = [
         title: 'Sao Kê Thẻ Visa Taxi',
         shortHint: 'Quẹt thẻ trả tiền taxi rời bảo tàng.',
         evidenceType: 'FINANCE',
-        severity: 45
+        severity: 45,
+        pos3D: { x: -95, y: 45, z: -20 }
       },
       {
         id: 'c2_painting',
@@ -218,7 +272,8 @@ export const CASES = [
         title: 'Tang Vật: Tranh “Bình Minh Đỏ”',
         shortHint: 'Chưa tẩu tán khỏi xe cá nhân.',
         evidenceType: 'ITEM',
-        severity: 65
+        severity: 65,
+        pos3D: { x: 95, y: 40, z: -25 }
       }
     ],
     actions: [
@@ -303,9 +358,7 @@ export const CASES = [
     id: 'CASE-03',
     codename: 'CHUYẾN TÀU NỬA ĐÊM',
     sceneType: 'MIDNIGHT_TRAIN',
-    sceneLabel: '03:45 AM • TOA VIP TÀU ĐÊM XUYÊN VIỆT',
-    ambientColor: 'from-slate-950 via-rose-950/35 to-slate-950',
-    accentColor: 'rose',
+    sceneLabel: '03:45 AM • TOA VIP 3D TÀU ĐÊM XUYÊN VIỆT',
     client: {
       name: 'Thượng Nghị Sĩ Victor',
       role: 'Chính Khách Cấp Cao',
@@ -313,6 +366,22 @@ export const CASES = [
       quote: '“Tôi đã giao tài liệu mật trên tàu SE1. Một tay nhà báo chụp lén được bóng lưng tôi, còn đồng hồ thông minh thì báo nhịp tim 145!”',
       avatarSeed: 'victor'
     },
+    storyBeats: [
+      {
+        speaker: 'CỐT TRUYỆN',
+        line: 'Đoàn tàu đêm xé màn sương. Trong khoang ăn vắng người, một phong bì mật đổi chủ — đúng lúc ống kính tele của một phóng viên điều tra lóe lên.'
+      },
+      {
+        speaker: 'THƯỢNG NGHỊ SĨ VICTOR',
+        line: '“Cuộc bầu cử chỉ còn vài ngày. Nếu bức ảnh và dữ liệu đồng hồ lọt ra, sự nghiệp của tôi — lẫn khoản phí của các ông — sẽ tan thành mây khói.”'
+      },
+      {
+        speaker: 'BẠN (KIẾN TRÚC SƯ NGOẠI PHẠM)',
+        line: '“Vụ án cấp cao nhất. Mọi nhân chứng, thiết bị sinh trắc học và dòng tiền $500k đều phải ăn khớp tuyệt đối.”'
+      }
+    ],
+    aftermathSuccess: 'Bản tin sáng lặng sóng. Victor bước lên bục diễn thuyết với nụ cười điềm tĩnh của kẻ bất khả xâm phạm.',
+    aftermathFail: 'Trang nhất báo chí bùng nổ vào lúc 6 giờ sáng. Kịch bản ngoại phạm sụp đổ trước sức ép dư luận.',
     difficulty: 'CHUYÊN GIA',
     payout: 68000,
     heatGain: 24,
@@ -326,7 +395,8 @@ export const CASES = [
         title: 'Sổ Khách Mời Vắng Mặt',
         shortHint: 'Ghi nhận Victor rời tiệc sớm lúc 22:15.',
         evidenceType: 'DOCUMENT',
-        severity: 50
+        severity: 50,
+        pos3D: { x: -120, y: 20, z: 30 }
       },
       {
         id: 'c3_photo',
@@ -336,7 +406,8 @@ export const CASES = [
         title: 'Thẻ Nhớ Máy Ảnh Phóng Viên',
         shortHint: 'Ảnh chụp lén cuộc giao dịch trên tàu.',
         evidenceType: 'PHOTO',
-        severity: 65
+        severity: 65,
+        pos3D: { x: 120, y: 15, z: 45 }
       },
       {
         id: 'c3_watch',
@@ -346,7 +417,8 @@ export const CASES = [
         title: 'Nhịp Tim 145 BPM & Bước Chân',
         shortHint: 'Dữ liệu báo di chuyển nhanh trên tàu.',
         evidenceType: 'SIGNAL',
-        severity: 45
+        severity: 45,
+        pos3D: { x: -95, y: 45, z: -20 }
       },
       {
         id: 'c3_briefcase',
@@ -356,7 +428,8 @@ export const CASES = [
         title: 'Vali Tiền Mặt $500,000',
         shortHint: 'Tiền giao dịch không rõ nguồn gốc.',
         evidenceType: 'FINANCE',
-        severity: 60
+        severity: 60,
+        pos3D: { x: 95, y: 40, z: -25 }
       }
     ],
     actions: [

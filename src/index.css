@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 @layer utilities {
+  .perspective-1200 {
+    perspective: 1200px;
+  }
   .perspective-1000 {
     perspective: 1000px;
   }
@@ -18,7 +21,7 @@
 }
 
 .noir-vignette {
-  box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.88);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.9);
 }
 
 .paper-texture {
