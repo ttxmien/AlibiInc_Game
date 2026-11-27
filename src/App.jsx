@@ -291,7 +291,7 @@ export default function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-mono font-bold text-base sm:text-lg tracking-wider text-slate-100">
-                  THE ALIBI ARCHITECT
+                  THE ALIBI INC.
                 </h1>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
                   v1.0
