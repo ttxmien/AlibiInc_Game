@@ -29,3 +29,13 @@ Cửa hàng nâng cấp công ty (Bộ Deepfake AI, Nội gián Sở Cảnh sát
 # ALIBI INC. (V1.2)
 - **Cốt truyện mở đầu & từng vụ án + hậu truyện (Epilogue):** Tích hợp thẳng vào game với nút `Cốt Truyện` trên thanh điều hướng.
 - **Không gian 3D & nhân vật di chuyển (`Scene3D.jsx`):** Kéo chuột xoay góc nhìn 3D, dùng `WASD` / phím mũi tên / bấm trực tiếp lên sàn lưới 3D hoặc bảng điều hướng để nhân vật bước đi và xoay hướng quanh các điểm manh mối 3D.
+
+
+# ALIBI INC. (V1.3)
+- **Sa bàn 3D WebGL thật với Three.js (`@react-three/fiber` + `@react-three/drei`):**
+   - Bối cảnh 3D riêng cho từng vụ án: mưa rơi & container bến cảng (`CASE-01`), tủ kính & tia laser bảo tàng (`CASE-02`), toa tàu đêm SE1 (`CASE-03`).
+   - Nhân vật đặc vụ cầm đèn soi hiện trường di chuyển bằng `WASD`, phím mũi tên, cụm điều hướng hoặc bấm trực tiếp lên mặt sàn 3D; xoay camera 360° và zoom bằng chuột.
+- **Tự đi tìm manh mối ẩn (Fog-of-War Exploration):**
+   - Sổ tay manh mối ban đầu bị khóa hoàn toàn (`MANH MỐI ẨN`). Người chơi phải điều khiển nhân vật đi rà quét quanh các góc hiện trường 3D để vòng quét phát hiện vật chứng.
+- **Tự ghép nối logic thủ công (Manual Deduction Linking):**
+   - Các phương án ngụy tạo không còn gắn sẵn nhãn manh mối mục tiêu. Người chơi phải tự chọn từng manh mối đã tìm thấy, ghép với đúng nghiệp vụ xử lý và kiểm soát các mâu thuẫn chéo về thời gian/địa điểm trước khi đưa ra đối chất.

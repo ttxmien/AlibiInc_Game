@@ -1,8 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ShieldAlert,
   DollarSign,
-  Clock,
   Cpu,
   Users,
   Briefcase,
@@ -13,13 +12,15 @@ import {
   Sparkles,
   ChevronRight,
   Lock,
-  FolderOpen,
   BookOpen,
-  MessageSquareQuote
+  MessageSquareQuote,
+  Link2,
+  Unlink,
+  Search,
+  AlertTriangle
 } from 'lucide-react';
 import { CASES, UPGRADES, PROLOGUE_STORY } from './cases';
-import { ClientPortrait, Interactive3DStage } from './components/Scene3D';
-import ClueFolder from './components/ClueFolder';
+import { ClientPortrait, ThreeInvestigationStage } from './components/ThreeStage';
 
 const playTone = (freq = 440, type = 'sine', duration = 0.08, vol = 0.04) => {
   try {
@@ -43,13 +44,19 @@ export default function App() {
   const [completedCases, setCompletedCases] = useState([]);
   const [ownedUpgrades, setOwnedUpgrades] = useState([]);
 
-  // Story modal state (opens on start so the player gets the full narrative hook, skippable anytime)
   const [showStoryModal, setShowStoryModal] = useState(true);
-  const [storyTab, setStoryTab] = useState('CASE'); // 'PROLOGUE' | 'CASE'
+  const [storyTab, setStoryTab] = useState('CASE');
 
   const [activeCaseIndex, setActiveCaseIndex] = useState(0);
-  const [flippedClues, setFlippedClues] = useState(['c1_toll']);
-  const [selectedActions, setSelectedActions] = useState([]);
+
+  // V1.3: Clues start UNDISCOVERED (empty array) — player must walk in 3D space to find them!
+  const [discoveredClues, setDiscoveredClues] = useState([]);
+  const [recentlyFoundToast, setRecentlyFoundToast] = useState(null);
+
+  // V1.3: Deduction Board — player manually selects a discovered clue and links it to an action!
+  const [activeClueId, setActiveClueId] = useState(null);
+  const [clueLinks, setClueLinks] = useState({}); // { [clueId]: actionId }
+
   const [phase, setPhase] = useState('PLANNING');
   const [simLogs, setSimLogs] = useState([]);
   const [simStep, setSimStep] = useState(0);
@@ -59,51 +66,72 @@ export default function App() {
 
   const currentCase = CASES[activeCaseIndex];
 
+  const handleDiscoverClue = useCallback(
+    (clueId) => {
+      setDiscoveredClues((prev) => {
+        if (prev.includes(clueId)) return prev;
+        const found = currentCase.clues.find((c) => c.id === clueId);
+        if (found) {
+          playTone(620, 'triangle', 0.14, 0.06);
+          setRecentlyFoundToast(found);
+          setActiveClueId((curr) => curr || clueId);
+          setTimeout(() => {
+            setRecentlyFoundToast((t) => (t?.id === clueId ? null : t));
+          }, 3200);
+        }
+        return [...prev, clueId];
+      });
+    },
+    [currentCase]
+  );
+
   const getActionCost = (action) => {
     let cost = action.cost;
     if (action.category === 'TECH' && ownedUpgrades.includes('deepfake_suite')) {
       cost = Math.round(cost * 0.75);
     }
-    if (action.category === 'PHYSICAL' && ownedUpgrades.includes('elite_cleaners')) {
-      cost = Math.round(cost * 0.8);
-    }
     return cost;
   };
 
+  // Manual deduction linking: connect activeClueId <-> actionId
+  const linkActionToActiveClue = (actionId) => {
+    if (phase !== 'PLANNING' || !activeClueId) return;
+    playTone(540, 'triangle', 0.08, 0.05);
+    setClueLinks((prev) => {
+      const next = { ...prev };
+      // If this clue was already linked to this action, unlink it
+      if (next[activeClueId] === actionId) {
+        delete next[activeClueId];
+        return next;
+      }
+      // Ensure one action isn't reused across two different clues simultaneously
+      Object.keys(next).forEach((k) => {
+        if (next[k] === actionId) delete next[k];
+      });
+      next[activeClueId] = actionId;
+      return next;
+    });
+  };
+
+  const unlinkClue = (clueId) => {
+    if (phase !== 'PLANNING') return;
+    playTone(300, 'sine', 0.06, 0.04);
+    setClueLinks((prev) => {
+      const next = { ...prev };
+      delete next[clueId];
+      return next;
+    });
+  };
+
   const totalSpent = useMemo(() => {
-    return selectedActions.reduce((sum, id) => {
-      const act = currentCase.actions.find((a) => a.id === id);
+    return Object.values(clueLinks).reduce((sum, actId) => {
+      const act = currentCase.actions.find((a) => a.id === actId);
       return sum + (act ? getActionCost(act) : 0);
     }, 0);
-  }, [selectedActions, currentCase, ownedUpgrades]);
+  }, [clueLinks, currentCase, ownedUpgrades]);
 
   const projectedProfit = currentCase.payout - totalSpent;
   const maxAllowedSuspicion = ownedUpgrades.includes('dirty_cop') ? 115 : 100;
-
-  const toggleFlipClue = (clueId) => {
-    playTone(390, 'sine', 0.05, 0.03);
-    setFlippedClues((prev) =>
-      prev.includes(clueId) ? prev.filter((id) => id !== clueId) : [...prev, clueId]
-    );
-  };
-
-  const flipAllClues = () => {
-    playTone(480, 'triangle', 0.08, 0.04);
-    const allIds = currentCase.clues.map((c) => c.id);
-    setFlippedClues((prev) => (prev.length === allIds.length ? [] : allIds));
-  };
-
-  const toggleAction = (actionId) => {
-    if (phase !== 'PLANNING') return;
-    const act = currentCase.actions.find((a) => a.id === actionId);
-    if (act && !flippedClues.includes(act.targetsClue)) {
-      setFlippedClues((prev) => [...prev, act.targetsClue]);
-    }
-    playTone(selectedActions.includes(actionId) ? 310 : 560, 'triangle', 0.07);
-    setSelectedActions((prev) =>
-      prev.includes(actionId) ? prev.filter((id) => id !== actionId) : [...prev, actionId]
-    );
-  };
 
   const buyUpgrade = (upgrade) => {
     if (bankBalance < upgrade.cost || ownedUpgrades.includes(upgrade.id)) return;
@@ -119,42 +147,58 @@ export default function App() {
 
     logs.push({
       type: 'INFO',
-      title: 'BẮT ĐẦU ĐỐI CHẤT',
-      detail: `Nghi ngờ nền từ Độ Nhiệt công ty: +${suspicion}%`,
+      title: 'BẮT ĐẦU ĐỐI CHẤT HỒ SƠ',
+      detail: `Nghi ngờ nền từ Độ Nhiệt văn phòng: +${suspicion}%`,
       delta: suspicion
     });
 
     currentCase.clues.forEach((clue) => {
-      const covering = currentCase.actions.filter(
-        (a) => a.targetsClue === clue.id && selectedActions.includes(a.id)
-      );
+      const isFound = discoveredClues.includes(clue.id);
+      const linkedActionId = clueLinks[clue.id];
+      const linkedAction = currentCase.actions.find((a) => a.id === linkedActionId);
 
-      if (covering.length === 0) {
+      if (!isFound) {
         suspicion += clue.severity;
         logs.push({
           type: 'FAIL',
-          title: `LỘ MANH MỐI: ${clue.title}`,
-          detail: `Bỏ sót bằng chứng lúc ${clue.time} (+${clue.severity}%)`,
+          title: `BỎ SÓT HIỆN TRƯỜNG: ${clue.title}`,
+          detail: `Bạn chưa tìm ra dấu vết này trong không gian 3D! Cảnh sát thu giữ nguyên vẹn (+${clue.severity}%)`,
           delta: clue.severity
         });
+      } else if (!linkedAction) {
+        suspicion += clue.severity;
+        logs.push({
+          type: 'FAIL',
+          title: `CHƯA XỬ LÝ: ${clue.title}`,
+          detail: `Đã tìm thấy manh mối lúc ${clue.time} nhưng chưa ghép phương án ngụy tạo (+${clue.severity}%)`,
+          delta: clue.severity
+        });
+      } else if (linkedAction.validForClue !== clue.id) {
+        const wrongPenalty = clue.severity + 20;
+        suspicion += wrongPenalty;
+        logs.push({
+          type: 'CRITICAL',
+          title: `GHÉP SAI LOGIC: ${clue.title}`,
+          detail: `Dùng "${linkedAction.name}" cho "${clue.title}" là hoàn toàn phi lý! (+${wrongPenalty}%)`,
+          delta: wrongPenalty
+        });
       } else {
-        const riskPenalty = covering.reduce((acc, a) => acc + a.risk, 0);
-        suspicion += riskPenalty;
+        suspicion += linkedAction.risk;
         logs.push({
           type: 'SUCCESS',
-          title: `ĐÃ CHE ĐẬY: ${clue.title}`,
-          detail: `${covering.map((a) => a.name).join(' + ')} (+${riskPenalty}% rủi ro)`,
-          delta: riskPenalty
+          title: `KHỚP MẮT XÍCH: ${clue.title}`,
+          detail: `${linkedAction.name} → ${linkedAction.forgedTag} (+${linkedAction.risk}% rủi ro)`,
+          delta: linkedAction.risk
         });
       }
     });
 
     currentCase.logicRules.forEach((rule) => {
-      if (rule.check(selectedActions)) {
+      if (rule.check(clueLinks)) {
         suspicion += rule.penalty;
         logs.push({
           type: 'CRITICAL',
-          title: 'BỊ BẮT LỖI LOGIC!',
+          title: 'LỖ HỔNG DÒNG THỜI GIAN!',
           detail: `${rule.interrogationLog} (+${rule.penalty}%)`,
           delta: rule.penalty
         });
@@ -165,7 +209,7 @@ export default function App() {
       logs.push({
         type: 'WARN',
         title: 'THÂM HỤT NGÂN SÁCH',
-        detail: `Lỗ $${Math.abs(projectedProfit).toLocaleString()} so với giá hợp đồng.`
+        detail: `Lỗ $${Math.abs(projectedProfit).toLocaleString()} so với tiền hợp đồng.`
       });
     }
 
@@ -189,9 +233,7 @@ export default function App() {
     } else {
       const endTimer = setTimeout(() => {
         const passed = currentSuspicion < maxAllowedSuspicion && projectedProfit >= 0;
-        const heatDelta = passed
-          ? Math.max(4, currentCase.heatGain - (ownedUpgrades.includes('elite_cleaners') ? 5 : 0))
-          : currentCase.heatGain + 10;
+        const heatDelta = passed ? currentCase.heatGain : currentCase.heatGain + 10;
 
         if (passed) {
           playTone(660, 'triangle', 0.25, 0.07);
@@ -225,8 +267,10 @@ export default function App() {
 
   const resetCase = (index = activeCaseIndex, openCaseStory = false) => {
     setActiveCaseIndex(index);
-    setFlippedClues([CASES[index].clues[0].id]);
-    setSelectedActions([]);
+    setDiscoveredClues([]);
+    setActiveClueId(null);
+    setClueLinks({});
+    setRecentlyFoundToast(null);
     setPhase('PLANNING');
     setSimLogs([]);
     setSimStep(0);
@@ -251,10 +295,12 @@ export default function App() {
     return <Briefcase className="w-3.5 h-3.5 text-rose-400" />;
   };
 
+  const activeClueObj = currentCase.clues.find((c) => c.id === activeClueId);
+
   return (
     <div className="min-h-screen flex flex-col relative noir-vignette bg-slate-950">
       {/* TOP HUD */}
-      <header className="relative z-20 border-b border-white/10 bg-slate-950/85 backdrop-blur-md">
+      <header className="relative z-20 border-b border-white/10 bg-slate-950/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
@@ -265,15 +311,14 @@ export default function App() {
                 <span className="font-mono font-bold text-sm sm:text-base tracking-widest text-slate-100">
                   ALIBI INC.
                 </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  V1.2 • 3D
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                  V1.3 • THREE.JS
                 </span>
               </div>
               <div className="text-[11px] font-mono text-slate-400">{currentCase.sceneLabel}</div>
             </div>
           </div>
 
-          {/* Case Switcher + Story Button */}
           <div className="flex items-center gap-1.5 overflow-x-auto">
             {CASES.map((c, idx) => {
               const isDone = completedCases.includes(c.id);
@@ -301,11 +346,10 @@ export default function App() {
               className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/35 text-amber-300 font-mono text-xs flex items-center gap-1.5"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Cốt Truyện</span>
+              <span>Hồ Sơ Vụ Án</span>
             </button>
           </div>
 
-          {/* Bank, Heat, Upgrades */}
           <div className="flex items-center gap-2.5">
             <div className="bg-slate-900/90 border border-slate-800 px-3 py-1 rounded-lg flex items-center gap-1.5">
               <DollarSign className="w-4 h-4 text-emerald-400" />
@@ -337,114 +381,137 @@ export default function App() {
         </div>
       </header>
 
-      {/* MAIN STAGE */}
+      {/* TOAST WHEN DISCOVERING A NEW 3D CLUE */}
+      {recentlyFoundToast && (
+        <div className="fixed bottom-5 right-5 z-40 max-w-sm bg-slate-900/95 border-2 border-amber-400 rounded-2xl p-3.5 shadow-2xl backdrop-blur-md animate-bounce">
+          <div className="font-mono text-[10px] font-bold text-amber-400">
+            🔍 PHÁT HIỆN MANH MỐI MỚI ({recentlyFoundToast.time})
+          </div>
+          <div className="font-bold text-sm text-white mt-0.5">{recentlyFoundToast.title}</div>
+          <div className="text-xs text-slate-300 mt-0.5">{recentlyFoundToast.shortHint}</div>
+        </div>
+      )}
+
+      {/* MAIN WORKSPACE */}
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* LEFT COLUMN: 3D STAGE + CLIENT + FLIPPABLE FOLDERS (6 cols) */}
+        {/* LEFT: THREE.JS 3D INVESTIGATION STAGE + CLIENT BRIEF (6 cols) */}
         <section className="lg:col-span-6 space-y-4">
-          <Interactive3DStage
+          <ThreeInvestigationStage
             currentCase={currentCase}
-            clues={currentCase.clues}
-            selectedActions={selectedActions}
-            actions={currentCase.actions}
-            onSelectClue={(clueId) => {
-              if (!flippedClues.includes(clueId)) toggleFlipClue(clueId);
-            }}
+            discoveredClues={discoveredClues}
+            clueLinks={clueLinks}
+            hasScannerUpgrade={ownedUpgrades.includes('scanner_lens')}
+            onDiscoverClue={handleDiscoverClue}
           />
 
-          {/* Compact Client & Story Hook Strip */}
-          <div className="bg-slate-900/85 border border-white/10 rounded-2xl p-3.5 flex items-center gap-3.5">
-            <ClientPortrait seed={currentCase.client.avatarSeed} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="font-bold text-sm text-white truncate">
-                  {currentCase.client.name} •{' '}
-                  <span className="text-xs font-normal text-amber-300">{currentCase.client.role}</span>
+          {/* Client & Investigation Mission */}
+          <div className="bg-slate-900/85 border border-white/10 rounded-2xl p-4 space-y-2.5">
+            <div className="flex items-center gap-3.5">
+              <ClientPortrait seed={currentCase.client.avatarSeed} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-sm text-white truncate">
+                    {currentCase.client.name} •{' '}
+                    <span className="text-xs font-normal text-amber-300">{currentCase.client.role}</span>
+                  </div>
+                  <span className="font-mono text-xs font-bold text-emerald-400 shrink-0">
+                    +${currentCase.payout.toLocaleString()}
+                  </span>
                 </div>
-                <span className="font-mono text-xs font-bold text-emerald-400 shrink-0">
-                  +${currentCase.payout.toLocaleString()}
-                </span>
+                <p className="text-xs italic text-slate-300 mt-1">{currentCase.client.quote}</p>
               </div>
-              <p className="text-xs italic text-slate-300 mt-1 line-clamp-2">{currentCase.client.quote}</p>
             </div>
-          </div>
-
-          {/* 3D Flippable Evidence Folders */}
-          <div className="bg-slate-900/75 border border-white/10 rounded-2xl p-4">
-            <div className="flex items-center justify-between mb-3">
-              <div className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                <FolderOpen className="w-4 h-4" />
-                Hồ Sơ Manh Mối ({flippedClues.length}/{currentCase.clues.length} đã lật)
-              </div>
-              <button
-                onClick={flipAllClues}
-                className="text-[11px] font-mono text-slate-400 hover:text-amber-300 underline"
-              >
-                {flippedClues.length === currentCase.clues.length ? 'Úp tất cả' : 'Lật tất cả'}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {currentCase.clues.map((clue) => {
-                const covering = currentCase.actions.filter(
-                  (a) => a.targetsClue === clue.id && selectedActions.includes(a.id)
-                );
-                return (
-                  <ClueFolder
-                    key={clue.id}
-                    clue={clue}
-                    isFlipped={flippedClues.includes(clue.id)}
-                    onFlip={toggleFlipClue}
-                    isCovered={covering.length > 0}
-                    forgedText={covering.map((a) => a.forgedTag).join(' + ')}
-                  />
-                );
-              })}
+            <div className="p-2.5 rounded-xl bg-slate-950/90 border border-amber-500/20 text-xs text-slate-300 flex items-start gap-2">
+              <Search className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>{currentCase.investigationBrief}</span>
             </div>
           </div>
         </section>
 
-        {/* RIGHT COLUMN: TIMELINE + ACTION CARDS + INTERROGATION (6 cols) */}
+        {/* RIGHT: DEDUCTION & LOGIC LINKING BOARD (6 cols) */}
         <section className="lg:col-span-6 space-y-4">
-          <div className="bg-slate-900/80 border border-white/10 rounded-2xl p-3.5">
-            <div className="flex items-center justify-between mb-2.5">
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-amber-400" />
-                Trục Thời Gian
+          {/* STEP 1: DISCOVERED CLUES SLOTS */}
+          <div className="bg-slate-900/85 border border-white/10 rounded-2xl p-4">
+            <div className="flex items-center justify-between mb-3">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <Link2 className="w-4 h-4" />
+                1. Sổ Tay Manh Mối ({discoveredClues.length}/{currentCase.clues.length} đã tìm)
               </span>
               <span className="text-[10px] font-mono text-slate-400">{currentCase.routeSummary}</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {currentCase.clues.map((c) => {
-                const covering = currentCase.actions.filter(
-                  (a) => a.targetsClue === c.id && selectedActions.includes(a.id)
-                );
-                const covered = covering.length > 0;
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {currentCase.clues.map((clue, idx) => {
+                const isFound = discoveredClues.includes(clue.id);
+                const isSelected = activeClueId === clue.id;
+                const linkedActId = clueLinks[clue.id];
+                const linkedAct = currentCase.actions.find((a) => a.id === linkedActId);
+
+                if (!isFound) {
+                  return (
+                    <div
+                      key={clue.id}
+                      className="p-3 rounded-xl border border-dashed border-slate-700 bg-slate-950/60 flex items-center gap-2.5 text-slate-500"
+                    >
+                      <Lock className="w-4 h-4 shrink-0 text-slate-600" />
+                      <div>
+                        <div className="font-mono text-[11px] font-bold">MANH MỐI ẨN #0{idx + 1}</div>
+                        <div className="text-[11px]">Đi lại gần trong khung 3D để soi tìm</div>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
-                    key={c.id}
-                    onClick={() => toggleFlipClue(c.id)}
-                    className={`cursor-pointer p-2 rounded-xl border transition flex items-center gap-2.5 ${
-                      covered
-                        ? 'bg-emerald-950/35 border-emerald-500/40'
-                        : 'bg-rose-950/25 border-rose-500/35 hover:border-rose-400'
+                    key={clue.id}
+                    onClick={() => phase === 'PLANNING' && setActiveClueId(clue.id)}
+                    className={`cursor-pointer p-3 rounded-xl border-2 transition ${
+                      isSelected
+                        ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10'
+                        : linkedAct
+                        ? 'bg-emerald-950/35 border-emerald-500/45'
+                        : 'bg-slate-950/85 border-slate-700 hover:border-slate-500'
                     }`}
                   >
-                    <span
-                      className={`px-1.5 py-0.5 rounded font-mono text-[11px] font-bold shrink-0 ${
-                        covered ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-                      }`}
-                    >
-                      {c.time}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-slate-100 truncate">{c.title}</div>
-                      <div
-                        className={`text-[10px] font-mono truncate ${
-                          covered ? 'text-emerald-400' : 'text-rose-400/90'
-                        }`}
-                      >
-                        {covered ? covering.map((a) => a.forgedTag).join(' | ') : c.place}
-                      </div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono text-[10px] font-bold">
+                        {clue.time} • {clue.code}
+                      </span>
+                      {isSelected && (
+                        <span className="text-[10px] font-mono font-bold text-amber-300">ĐANG CHỌN</span>
+                      )}
+                    </div>
+                    <div className="font-bold text-xs text-white">{clue.title}</div>
+                    <p className="text-[11px] text-slate-300 mt-0.5">{clue.shortHint}</p>
+
+                    {/* Linked Action Slot */}
+                    <div className="mt-2 pt-2 border-t border-white/10">
+                      {linkedAct ? (
+                        <div className="flex items-center justify-between gap-1 bg-emerald-500/15 border border-emerald-500/35 px-2 py-1 rounded-lg">
+                          <span className="text-[10px] font-mono text-emerald-300 truncate">
+                            🔗 {linkedAct.name}
+                          </span>
+                          {phase === 'PLANNING' && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                unlinkClue(clue.id);
+                              }}
+                              className="text-slate-400 hover:text-rose-400"
+                              title="Gỡ liên kết"
+                            >
+                              <Unlink className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-[10px] font-mono text-amber-400/90">
+                          {isSelected
+                            ? '👉 Chọn 1 phương án bên dưới để ghép nối'
+                            : '⚠ Chưa ghép phương án xử lý'}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -452,36 +519,45 @@ export default function App() {
             </div>
           </div>
 
+          {/* STEP 2: ACTION POOL FOR MANUAL LOGIC LINKING */}
           {phase === 'PLANNING' && (
-            <div className="bg-slate-900/80 border border-white/10 rounded-2xl p-4">
-              <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-                  Phương Án Ngụy Tạo
+            <div className="bg-slate-900/85 border border-white/10 rounded-2xl p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-cyan-300">
+                  2. Kho Nghiệp Vụ Ngụy Tạo
                 </span>
-                <span className="text-[11px] font-mono text-slate-400">Chọn các bước khớp logic</span>
+                <span className="text-[11px] font-mono text-amber-300">
+                  {activeClueObj
+                    ? `Đang ghép cho: [${activeClueObj.time}] ${activeClueObj.title}`
+                    : 'Hãy tìm & bấm chọn 1 manh mối ở trên'}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
                 {currentCase.actions.map((action) => {
-                  const isSelected = selectedActions.includes(action.id);
+                  const linkedToClueId = Object.keys(clueLinks).find((k) => clueLinks[k] === action.id);
+                  const linkedToClue = currentCase.clues.find((c) => c.id === linkedToClueId);
+                  const isLinkedToCurrent = activeClueId && clueLinks[activeClueId] === action.id;
                   const finalCost = getActionCost(action);
-                  const targetClue = currentCase.clues.find((c) => c.id === action.targetsClue);
 
                   return (
                     <button
                       key={action.id}
-                      onClick={() => toggleAction(action.id)}
-                      className={`text-left p-3 rounded-xl border transition flex flex-col justify-between ${
-                        isSelected
-                          ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10'
-                          : 'bg-slate-950/75 border-slate-800 hover:border-slate-600'
+                      onClick={() => linkActionToActiveClue(action.id)}
+                      disabled={!activeClueId}
+                      className={`text-left p-3 rounded-xl border transition flex flex-col justify-between disabled:opacity-45 ${
+                        isLinkedToCurrent
+                          ? 'bg-emerald-500/20 border-emerald-400 shadow-lg'
+                          : linkedToClue
+                          ? 'bg-slate-900 border-amber-500/50'
+                          : 'bg-slate-950/80 border-slate-800 hover:border-cyan-500/60'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <div className="flex items-center gap-1.5">
                             {getCategoryIcon(action.category)}
-                            <span className="text-[10px] font-mono text-slate-400">{targetClue?.code}</span>
+                            <span className="text-[10px] font-mono text-slate-400">{action.category}</span>
                           </div>
                           <span className="font-mono font-bold text-xs text-emerald-400">
                             -${finalCost.toLocaleString()}
@@ -491,7 +567,9 @@ export default function App() {
                         <div className="text-[11px] text-slate-400 mt-0.5">{action.shortDesc}</div>
                       </div>
                       <div className="mt-2 pt-1.5 border-t border-white/5 flex items-center justify-between text-[10px] font-mono">
-                        <span className="text-slate-400 truncate max-w-[70%]">{targetClue?.title}</span>
+                        <span className="text-amber-300 truncate max-w-[68%]">
+                          {linkedToClue ? `Đã nối: ${linkedToClue.code}` : 'Chưa gắn manh mối'}
+                        </span>
                         <span className="text-orange-400">+{action.risk}% rủi ro</span>
                       </div>
                     </button>
@@ -519,7 +597,7 @@ export default function App() {
 
                 <button
                   onClick={executeAlibiPlan}
-                  disabled={selectedActions.length === 0}
+                  disabled={discoveredClues.length === 0}
                   className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-mono font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition"
                 >
                   <Play className="w-4 h-4 fill-current" />
@@ -529,6 +607,7 @@ export default function App() {
             </div>
           )}
 
+          {/* STEP 3: INTERROGATION & VERDICT */}
           {(phase === 'INTERROGATION' || phase === 'RESULT') && (
             <div className="bg-slate-900/90 border border-white/10 rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between font-mono text-xs">
@@ -605,10 +684,23 @@ export default function App() {
 
                   <div className="mt-4 flex flex-wrap gap-2.5">
                     <button
-                      onClick={() => resetCase(activeCaseIndex, false)}
-                      className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold flex items-center gap-1.5"
+                      onClick={() => {
+                        // Keep discovered clues so player doesn't have to re-walk if they only failed logic linking
+                        setPhase('PLANNING');
+                        setSimLogs([]);
+                        setSimStep(0);
+                        setCurrentSuspicion(0);
+                        setCaseOutcome(null);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono text-xs font-bold flex items-center gap-1.5"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" /> Thử Lại
+                      <RotateCcw className="w-3.5 h-3.5" /> Sửa Lại Logic
+                    </button>
+                    <button
+                      onClick={() => resetCase(activeCaseIndex, false)}
+                      className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold"
+                    >
+                      Chơi Lại Từ Đầu
                     </button>
                     {caseOutcome.passed && activeCaseIndex < CASES.length - 1 && (
                       <button
@@ -635,22 +727,18 @@ export default function App() {
                 <button
                   onClick={() => setStoryTab('CASE')}
                   className={`px-3 py-1 rounded-lg font-mono text-xs font-bold ${
-                    storyTab === 'CASE'
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-300'
+                    storyTab === 'CASE' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'
                   }`}
                 >
-                  Cốt Truyện {currentCase.id}
+                  Hồ Sơ {currentCase.id}
                 </button>
                 <button
                   onClick={() => setStoryTab('PROLOGUE')}
                   className={`px-3 py-1 rounded-lg font-mono text-xs font-bold ${
-                    storyTab === 'PROLOGUE'
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-300'
+                    storyTab === 'PROLOGUE' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'
                   }`}
                 >
-                  Mở Đầu Alibi Inc.
+                  Cách Chơi & Cốt Truyện
                 </button>
               </div>
               <button
@@ -701,7 +789,7 @@ export default function App() {
               onClick={() => setShowStoryModal(false)}
               className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono font-bold text-xs uppercase tracking-wider"
             >
-              Vào Không Gian 3D & Lập Kế Hoạch →
+              Bước Vào Hiện Trường Three.js 3D →
             </button>
           </div>
         </div>
@@ -713,7 +801,7 @@ export default function App() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-mono font-bold text-sm text-amber-400 flex items-center gap-2">
-                <Sparkles className="w-4 h-4" /> NÂNG CẤP VĂN PHÒNG
+                <Sparkles className="w-4 h-4" /> NÂNG CẤP TRANG BỊ ĐIỀU TRA
               </h3>
               <button
                 onClick={() => setShowUpgradeModal(false)}
